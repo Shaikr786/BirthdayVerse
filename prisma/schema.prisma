@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum ExperienceStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  AUDIO
+}
+
+enum AccessRole {
+  VIEWER
+  CONTRIBUTOR
+  EDITOR
+}
+
+model User {
+  id          String               @id @default(cuid())
+  email       String               @unique
+  displayName String?
+  profiles    PersonProfile[]
+  experiences BirthdayExperience[] @relation("ExperienceOwner")
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+}
+
+model PersonProfile {
+  id          String               @id @default(cuid())
+  ownerId     String
+  owner       User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  displayName String
+  nickname    String?
+  birthday    DateTime?
+  interests   String[]             @default([])
+  preferences Json?
+  experiences BirthdayExperience[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([ownerId])
+}
+
+model BirthdayExperience {
+  id          String          @id @default(cuid())
+  slug        String          @unique
+  ownerId     String
+  owner       User            @relation("ExperienceOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  recipientId String?
+  recipient   PersonProfile? @relation(fields: [recipientId], references: [id], onDelete: SetNull)
+  title       String
+  status      ExperienceStatus @default(DRAFT)
+  theme       String          @default("cinematic")
+  sectionConfig Json
+  birthdayAt  DateTime?
+  pinHash     String?
+  accessVersion Int            @default(1)
+  accessEnabled Boolean        @default(true)
+  accessAttempts RecipientAccessAttempt[]
+  memories    Memory[]
+  letters     Letter[]
+  media       MediaAsset[]
+  songs       FavouriteSong[]
+  grants      AccessGrant[]
+  feedback    RecipientFeedback[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([ownerId, status])
+  @@index([recipientId])
+}
+
+model Memory {
+  id           String             @id @default(cuid())
+  experienceId String
+  experience   BirthdayExperience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?
+  happenedAt   DateTime?
+  sortOrder    Int                @default(0)
+  createdAt    DateTime           @default(now())
+
+  @@index([experienceId, sortOrder])
+}
+
+model Letter {
+  id           String             @id @default(cuid())
+  experienceId String
+  experience   BirthdayExperience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  title        String
+  body         String
+  revealAt     DateTime?
+  createdAt    DateTime           @default(now())
+
+  @@index([experienceId])
+}
+
+model MediaAsset {
+  id           String             @id @default(cuid())
+  experienceId String
+  experience   BirthdayExperience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  type         MediaType
+  storageKey   String
+  caption      String?
+  sortOrder    Int                @default(0)
+  createdAt    DateTime           @default(now())
+
+  @@index([experienceId, type])
+}
+
+model FavouriteSong {
+  id           String             @id @default(cuid())
+  experienceId String
+  experience   BirthdayExperience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  title        String
+  artist       String?
+  sourceUrl    String
+  isEntrance   Boolean            @default(false)
+  sortOrder    Int                @default(0)
+
+  @@index([experienceId])
+}
+
+model AccessGrant {
+  id           String             @id @default(cuid())
+  experienceId String
+  experience   BirthdayExperience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  userId       String
+  role         AccessRole         @default(VIEWER)
+  createdAt    DateTime           @default(now())
+
+  @@unique([experienceId, userId])
+  @@index([userId])
+}
+
+
+model RecipientFeedback {
+  id           String             @id @default(cuid())
+  experienceId String
+  experience   BirthdayExperience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  rating       Int
+  message      String
+  createdAt    DateTime           @default(now())
+
+  @@index([experienceId, createdAt])
+}
+
+
+model RecipientAccessAttempt {
+  id              String             @id @default(cuid())
+  experienceId    String
+  experience      BirthdayExperience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+  ipHash          String
+  attempts        Int                @default(0)
+  windowStartedAt DateTime           @default(now())
+  blockedUntil    DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@unique([experienceId, ipHash])
+  @@index([blockedUntil])
+}
